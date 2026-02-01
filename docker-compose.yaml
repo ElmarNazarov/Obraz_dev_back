@@ -1,0 +1,195 @@
+services:
+  # ====================== BACKEND PROFILE ======================
+  migrations:
+    profiles:
+      - backend
+    build:
+      dockerfile: Dockerfile
+      context: ./backend
+      target: migrations
+    restart: no
+    environment:
+      ENV: ${COMPOSE_PROJECT_NAME:-unknown}
+
+      DB__HOST: pg
+      DB__USER: ${DB__USER:-unknown}
+      DB__PASSWORD: ${DB__PASSWORD:-unknown}
+      DB__NAME: ${DB__NAME:-unknown}
+
+      SERVER__NAME: ${SERVER__NAME:-unknown}
+      SERVER__LOG_LEVEL: ${SERVER__LOG_LEVEL:-unknown}
+      SERVER__GUNICORN__HOST: ${SERVER__GUNICORN__HOST:-unknown}
+      SERVER__GUNICORN__PORT: ${SERVER__GUNICORN__PORT:-unknown}
+      SERVER__GUNICORN__WORKERS: ${SERVER__GUNICORN__WORKERS:-unknown}
+      SERVER__UVICORN__HOST: ${SERVER__UVICORN__HOST:-unknown}
+      SERVER__UVICORN__PORT: ${SERVER__UVICORN__PORT:-unknown}
+      SERVER__UVICORN__RELOAD: ${SERVER__UVICORN__RELOAD:-unknown}
+
+      REDIS__HOST: redis
+      REDIS__PORT: ${REDIS__PORT:-unknown}
+      REDIS__DB: ${REDIS__DB:-unknown}
+      REDIS__PASSWORD: ${REDIS__PASSWORD:-unknown}
+
+      APP__API__TOKENS: ${APP__API__TOKENS:-unknown}
+      APP__LOG_LEVEL: ${APP__LOG_LEVEL:-unknown}
+
+      JWT__ALGORITHM: ${JWT__ALGORITHM:-unknown}
+      JWT__SECRET_KEY: ${JWT__SECRET_KEY:-unknown}
+      JWT__ACCESS_TOKEN_EXPIRE_MINUTES: ${JWT__ACCESS_TOKEN_EXPIRE_MINUTES:-unknown}
+      JWT__REFRESH_TOKEN_EXPIRE_MINUTES: ${JWT__REFRESH_TOKEN_EXPIRE_MINUTES:-unknown}
+
+      TELEGRAM__API__ID: ${TELEGRAM__API__ID:-unknown}
+      TELEGRAM__API__HASH: ${TELEGRAM__API__HASH:-unknown}
+      TELEGRAM__PHONE: ${TELEGRAM__PHONE:-unknown}
+      TELEGRAM__SESSION_NAME: ${TELEGRAM__SESSION_NAME:-unknown}
+      TELEGRAM__GREEN_SMS_USER: ${TELEGRAM__GREEN_SMS_USER:-unknown}
+      TELEGRAM__GREEN_SMS_PASS: ${TELEGRAM__GREEN_SMS_PASS:-unknown}
+      TELEGRAM__BOT_TOKEN: ${TELEGRAM__BOT_TOKEN:-unknown}
+      TELEGRAM__ERROR_CHAT_ID: ${TELEGRAM__ERROR_CHAT_ID:-unknown}
+
+      OBSERVABILITY__PYROSCOPE__HOST: pyroscope
+      OBSERVABILITY__PROMETHEUS__MULTIPROC_DIR: ${OBSERVABILITY__PROMETHEUS__MULTIPROC_DIR:-unknown}
+    labels:
+      env: ${COMPOSE_PROJECT_NAME:-unknown}
+    depends_on:
+      pg:
+        condition: service_healthy
+    networks:
+      - ${COMPOSE_PROJECT_NAME:-unknown}_app_network
+
+  backend:
+    profiles:
+      - backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: run
+    depends_on:
+      pg:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+    environment:
+      ENV: ${COMPOSE_PROJECT_NAME:-unknown}
+
+      DB__HOST: pg
+      DB__USER: ${DB__USER:-unknown}
+      DB__PASSWORD: ${DB__PASSWORD:-unknown}
+      DB__NAME: ${DB__NAME:-unknown}
+
+      SERVER__NAME: ${SERVER__NAME:-unknown}
+      SERVER__LOG_LEVEL: ${SERVER__LOG_LEVEL:-unknown}
+      SERVER__GUNICORN__HOST: ${SERVER__GUNICORN__HOST:-unknown}
+      SERVER__GUNICORN__PORT: ${SERVER__GUNICORN__PORT:-unknown}
+      SERVER__GUNICORN__WORKERS: ${SERVER__GUNICORN__WORKERS:-unknown}
+      SERVER__UVICORN__HOST: ${SERVER__UVICORN__HOST:-unknown}
+      SERVER__UVICORN__PORT: ${SERVER__UVICORN__PORT:-unknown}
+      SERVER__UVICORN__RELOAD: ${SERVER__UVICORN__RELOAD:-unknown}
+
+      APP__LOG_LEVEL: ${APP__LOG_LEVEL:-unknown}
+
+      JWT__ALGORITHM: ${JWT__ALGORITHM:-unknown}
+      JWT__SECRET_KEY: ${JWT__SECRET_KEY:-unknown}
+      JWT__ACCESS_TOKEN_EXPIRE_MINUTES: ${JWT__ACCESS_TOKEN_EXPIRE_MINUTES:-unknown}
+      JWT__REFRESH_TOKEN_EXPIRE_MINUTES: ${JWT__REFRESH_TOKEN_EXPIRE_MINUTES:-unknown}
+
+      OBSERVABILITY__PYROSCOPE__HOST: pyroscope
+      PROMETHEUS_MULTIPROC_DIR: "/tmp/prometheus-metrics"
+    develop:
+      watch:
+        - action: "sync+restart"
+          path: ./backend/src/
+          target: /app/src
+        - action: "sync+restart"
+          path: ./backend/tests/
+          target: /app/tests
+        - action: "rebuild"
+          path: "./backend/uv.lock"
+    labels:
+      env: ${COMPOSE_PROJECT_NAME:-unknown}
+    expose:
+      - "8000"
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -s -f http://localhost:8000/health || exit 1" ]
+      start_period: 30s
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    volumes:
+      - backend_data:/app/data/session_data
+      - backend_prometheus_metrics:/tmp/prometheus-metrics
+      - ./backend/uploads:/app/uploads
+      - ./backend/coverage:/app/coverage
+    networks:
+      - ${COMPOSE_PROJECT_NAME:-unknown}_app_network
+
+  imei:
+    profiles:
+      - backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: run_parsers
+    depends_on:
+      pg:
+        condition: service_healthy
+    #      migrations:
+    #        condition: service_completed_successfully
+    environment:
+      ENV: ${COMPOSE_PROJECT_NAME:-unknown}
+
+      DB__HOST: pg
+      DB__USER: ${DB__USER:-unknown}
+      DB__PASSWORD: ${DB__PASSWORD:-unknown}
+      DB__NAME: ${DB__NAME:-unknown}
+
+      SERVER__NAME: ${SERVER__NAME:-unknown}
+      SERVER__LOG_LEVEL: ${SERVER__LOG_LEVEL:-unknown}
+      SERVER__GUNICORN__HOST: ${SERVER__GUNICORN__HOST:-unknown}
+      SERVER__GUNICORN__PORT: ${SERVER__GUNICORN__PORT:-unknown}
+      SERVER__GUNICORN__WORKERS: ${SERVER__GUNICORN__WORKERS:-unknown}
+      SERVER__UVICORN__HOST: ${SERVER__UVICORN__HOST:-unknown}
+      SERVER__UVICORN__PORT: ${SERVER__UVICORN__PORT:-unknown}
+      SERVER__UVICORN__RELOAD: ${SERVER__UVICORN__RELOAD:-unknown}
+
+      APP__LOG_LEVEL: ${APP__LOG_LEVEL:-unknown}
+
+      JWT__ALGORITHM: ${JWT__ALGORITHM:-unknown}
+      JWT__SECRET_KEY: ${JWT__SECRET_KEY:-unknown}
+      JWT__ACCESS_TOKEN_EXPIRE_MINUTES: ${JWT__ACCESS_TOKEN_EXPIRE_MINUTES:-unknown}
+      JWT__REFRESH_TOKEN_EXPIRE_MINUTES: ${JWT__REFRESH_TOKEN_EXPIRE_MINUTES:-unknown}
+
+      OBSERVABILITY__PYROSCOPE__HOST: pyroscope
+      PROMETHEUS_MULTIPROC_DIR: "/tmp/prometheus-metrics"
+    develop:
+      watch:
+        - action: "sync+restart"
+          path: ./backend/src/
+          target: /app/src
+        - action: "sync+restart"
+          path: ./backend/tests/
+          target: /app/tests
+        - action: "rebuild"
+          path: "./backend/uv.lock"
+    labels:
+      env: ${COMPOSE_PROJECT_NAME:-unknown}
+    volumes:
+      - backend_data:/app/data/session_data
+      - backend_prometheus_metrics:/tmp/prometheus-metrics
+      - ./backend/uploads:/app/uploads
+      - ./backend/coverage:/app/coverage
+    networks:
+      - ${COMPOSE_PROJECT_NAME:-unknown}_app_network
+
+
+networks:
+  test_app_network:
+    name: test_app_network
+    external: true
+  dev_app_network:
+    name: dev_app_network
+    external: true
+
+volumes:
+  backend_data:
+  backend_prometheus_metrics:
