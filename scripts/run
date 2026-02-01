@@ -1,0 +1,34 @@
+#!/usr/bin/env python
+
+from typing import Final
+
+import uvicorn
+
+from src.config import settings
+from src.logger import log
+from src.server import GunicornApplication
+from src.server.gunicorn.logger import GunicornLogger
+
+AppLocation: Final[str] = "src.main:app"
+
+if __name__ == "__main__":
+    log.configure_logging()
+    if settings.server.name == "gunicorn":
+        GunicornApplication(
+            app=AppLocation,
+            bind=f"{settings.server.gunicorn.host}:{settings.server.gunicorn.port}",
+            workers=settings.server.gunicorn.workers,
+            worker_class="uvicorn.workers.UvicornWorker",
+            timeout=settings.server.gunicorn.timeout,
+            accesslog=None,
+            logger_class=GunicornLogger,
+        ).run()
+    elif settings.server.name == "uvicorn":
+        uvicorn.run(
+            app=AppLocation,
+            host=settings.server.uvicorn.host,
+            port=settings.server.uvicorn.port,
+            reload=settings.server.uvicorn.reload,
+            access_log=False,
+            log_config=None,
+        )

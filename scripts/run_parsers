@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+
+import asyncio
+from contextlib import asynccontextmanager
+from signal import SIGINT, SIGTERM
+
+from src.logger import log
+from src.modules.telegram_bot.setup import setup_telegram_client
+
+from src.api.v1.parsers.you_wanna.manager import get_you_wanna_manager
+
+
+@asynccontextmanager
+async def products_lifecycle():
+    """
+    Lifecycle для парсера товаров YOU WANNA:
+    - запускаем менеджер получения товаров
+    - на shutdown корректно останавливаем все процессы
+    """
+
+    manager = get_you_wanna_manager()
+
+    try:
+        log.system.info("Запуск парсера YOU WANNA: начинаем выгрузку товаров...")
+        await manager.start()
+    except Exception:
+        log.system.exception("Ошибка при запуске менеджера выгрузки товаров YOU WANNA")
+    else:
+        log.system.info("Менеджер выгрузки товаров YOU WANNA запущен успешно")
+
+    # отдаем управление приложению
+    yield
+
+    # graceful shutdown
+    try:
+        log.system.info("Получен сигнал остановки. Останавливаем выгрузку товаров YOU WANNA...")
+        await manager.stop()
+    except Exception:
+        log.system.exception("Ошибка при остановке менеджера выгрузки товаров YOU WANNA")
+    else:
+        log.system.info("Менеджер выгрузки товаров YOU WANNA остановлен успешно")
+
+
+async def main():
+    log.configure_logging()
+
+    loop = asyncio.get_running_loop()
+    shutdown_event = asyncio.Event()
+
+    for sig in (SIGINT, SIGTERM):
+        loop.add_signal_handler(sig, shutdown_event.set)
+
+    async with products_lifecycle():
+        await shutdown_event.wait()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
